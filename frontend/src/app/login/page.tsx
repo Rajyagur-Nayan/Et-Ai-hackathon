@@ -27,12 +27,12 @@ export default function Login() {
 
         const res = await api.post("/auth/login", formData);
         localStorage.setItem("token", res.data.access_token);
-        router.push("/dashboard");
+        router.push("/markets");
       } else {
         // Register Flow
         const res = await api.post("/auth/register", { email, password });
         localStorage.setItem("token", res.data.access_token);
-        router.push("/onboarding");
+        router.push("/markets");
       }
     } catch (err: any) {
       setError(

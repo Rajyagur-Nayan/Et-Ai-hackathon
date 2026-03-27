@@ -1,5 +1,6 @@
 "use client";
 
+import { div, header } from "framer-motion/client";
 import { Search, ArrowRight } from "lucide-react";
 import Link from "next/link";
 
@@ -7,30 +8,25 @@ export default function MarketsTopBar() {
   return (
     <header className="sticky top-0 z-50 bg-white border-b border-gray-200 px-6 py-4 flex justify-between items-center shadow-sm flex-shrink-0">
       <div className="flex items-center gap-6">
-        <Link href="/markets/dashboard" className="flex items-center gap-2 cursor-pointer">
+        <Link
+          href="/markets/dashboard"
+          className="flex items-center gap-2 cursor-pointer"
+        >
           <div className="bg-red-500 text-white font-bold p-1 rounded-sm tracking-tight leading-none">
             ET
           </div>
-          <span className="text-xl font-extrabold text-[#1a1a1a]">
-            Markets
-          </span>
+          <span className="text-xl font-extrabold text-[#1a1a1a]">Markets</span>
         </Link>
         <a
-          href="/dashboard"
+          href="/"
           className="text-sm font-semibold text-gray-500 hover:text-black flex items-center gap-1 transition"
         >
-          <ArrowRight
-            size={14}
-            className="text-red-500 transform rotate-180"
-          />{" "}
+          <ArrowRight size={14} className="text-red-500 transform rotate-180" />{" "}
           Switch To <span className="text-red-500">ET</span>
         </a>
 
         <div className="relative hidden lg:block ml-4">
-          <Search
-            className="absolute left-3 top-2.5 text-gray-400"
-            size={16}
-          />
+          <Search className="absolute left-3 top-2.5 text-gray-400" size={16} />
           <input
             type="text"
             placeholder="Search Industry"

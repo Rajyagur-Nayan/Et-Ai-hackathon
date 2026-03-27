@@ -1,18 +1,19 @@
 "use client";
 
 import { useEffect, useState, useMemo } from "react";
-import { PlayCircle, BookOpen, Star, Clock, X, TrendingUp, Info } from "lucide-react";
+import { useSearchParams, useRouter } from "next/navigation";
+import { PlayCircle, BookOpen, Star, Clock, X, TrendingUp, Info, ChevronRight, Play } from "lucide-react";
 
 // --- Sub-components ---
 
 const VideoModal = ({ videoId, isOpen, onClose }: { videoId: string | null, isOpen: boolean, onClose: () => void }) => {
   if (!isOpen || !videoId) return null;
   return (
-    <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/95 backdrop-blur-sm">
+    <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/60 backdrop-blur-md">
       <button onClick={onClose} className="absolute top-8 right-8 text-white/50 hover:text-white transition">
         <X size={40} strokeWidth={1}/>
       </button>
-      <div className="w-full max-w-5xl aspect-video rounded-3xl overflow-hidden shadow-2xl border border-white/10">
+      <div className="w-full max-w-5xl aspect-video rounded-3xl overflow-hidden shadow-2xl border border-white/20">
         <iframe 
           width="100%" 
           height="100%" 
@@ -28,15 +29,15 @@ const VideoModal = ({ videoId, isOpen, onClose }: { videoId: string | null, isOp
 };
 
 const CategoryTabs = ({ categories, active, onChange }: { categories: string[], active: string, onChange: (cat: string) => void }) => (
-  <div className="flex flex-wrap gap-2 mb-10 overflow-x-auto pb-4 no-scrollbar">
+  <div className="flex flex-wrap gap-3 mb-12 overflow-x-auto pb-4 no-scrollbar border-b border-gray-100">
     {categories.map((cat) => (
       <button
         key={cat}
         onClick={() => onChange(cat)}
-        className={`px-8 py-3 rounded-2xl text-[10px] font-black uppercase tracking-widest transition duration-300 border ${
+        className={`px-6 py-2.5 rounded-full text-sm font-semibold transition duration-300 border ${
           active === cat 
-          ? 'bg-indigo-600 text-white border-indigo-500 shadow-[0_0_20px_#4f46e5]' 
-          : 'bg-white/5 text-gray-400 border-gray-800 hover:border-gray-600 hover:text-white'
+          ? 'bg-indigo-600 text-white border-indigo-600 shadow-lg shadow-indigo-100' 
+          : 'bg-white text-gray-500 border-gray-200 hover:border-indigo-400 hover:text-indigo-600'
         }`}
       >
         {cat}
@@ -46,14 +47,14 @@ const CategoryTabs = ({ categories, active, onChange }: { categories: string[], 
 );
 
 const SkeletonCard = () => (
-  <div className="animate-pulse bg-[#111] border border-gray-800 rounded-[32px] overflow-hidden h-96">
-    <div className="h-48 bg-gray-900"></div>
-    <div className="p-8 space-y-4">
-      <div className="h-6 bg-gray-900 rounded w-3/4"></div>
-      <div className="h-4 bg-gray-900 rounded w-1/2"></div>
-      <div className="pt-6 border-t border-gray-900 flex justify-between">
-        <div className="h-4 bg-gray-900 rounded w-1/4"></div>
-        <div className="h-4 bg-gray-900 rounded w-1/4"></div>
+  <div className="animate-pulse bg-white border border-gray-100 rounded-3xl overflow-hidden h-[400px]">
+    <div className="h-48 bg-gray-50"></div>
+    <div className="p-6 space-y-4">
+      <div className="h-5 bg-gray-50 rounded w-3/4"></div>
+      <div className="h-3 bg-gray-50 rounded w-1/2"></div>
+      <div className="pt-6 border-t border-gray-50 flex justify-between">
+        <div className="h-3 bg-gray-50 rounded w-1/4"></div>
+        <div className="h-3 bg-gray-50 rounded w-1/4"></div>
       </div>
     </div>
   </div>
@@ -62,153 +63,224 @@ const SkeletonCard = () => (
 // --- Main Component ---
 
 export default function MasterclassDashboard() {
+  const searchParams = useSearchParams();
+  const router = useRouter();
+  const catParam = searchParams.get("cat");
   const [data, setData] = useState<any>(null);
-  const [activeCategory, setActiveCategory] = useState("IPO");
+  const [activeCategory, setActiveCategory] = useState(catParam || "Technical");
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
   const [modal, setModal] = useState<{ open: boolean, id: string | null }>({ open: false, id: null });
 
-  const fetchVideos = async () => {
+  const categories = ["Technical", "Value", "Earnings", "IPO", "SIP", "Trading", "Investment"];
+
+  useEffect(() => {
+    if (catParam && categories.includes(catParam)) {
+      setActiveCategory(catParam);
+    }
+  }, [catParam]);
+
+  const fetchVideos = async (category: string, isInitial = false) => {
+    if (isInitial) setLoading(true);
     try {
       const { api } = await import("@/lib/api");
-      const res = await api.get(`/markets/learning/videos`);
-      setData(res.data);
-      if (res.data.categories?.length > 0) {
-        setActiveCategory(res.data.categories[0].name);
-      }
+      const res = await api.get(`/markets/videos/${category.toLowerCase()}`);
+      
+      const newVideos = res.data.videos.map((v: any) => ({
+        title: v.title,
+        id: v.videoId,
+        duration: v.duration,
+        image: v.thumbnail
+      }));
+
+      setData((prev: any) => {
+        const existingCategories = prev?.categories || [];
+        const catIndex = existingCategories.findIndex((c: any) => c.name === category);
+        
+        let updatedCategories;
+        if (catIndex > -1) {
+          updatedCategories = [...existingCategories];
+          updatedCategories[catIndex] = { name: category, videos: newVideos };
+        } else {
+          updatedCategories = [...existingCategories, { name: category, videos: newVideos }];
+        }
+
+        return {
+          ...prev,
+          featured: isInitial ? (newVideos[0] ? { ...newVideos[0], category } : prev?.featured) : prev?.featured,
+          categories: updatedCategories
+        };
+      });
+      setError(null);
     } catch (err) {
       console.error(err);
+      setError("Unable to sync live stream. Displaying fallback curriculum.");
     } finally {
-      setLoading(false);
+      if (isInitial) setLoading(false);
     }
   };
 
   useEffect(() => {
-    fetchVideos();
-  }, []);
+    fetchVideos(activeCategory, true);
+    
+    const interval = setInterval(() => {
+      fetchVideos(activeCategory);
+    }, 10 * 60 * 1000);
+
+    return () => clearInterval(interval);
+  }, [activeCategory]);
 
   const activeVideos = useMemo(() => {
     return data?.categories?.find((c: any) => c.name === activeCategory)?.videos || [];
   }, [data, activeCategory]);
 
   return (
-    <div className="bg-black text-white font-sans min-h-screen">
-      <main className="max-w-[1400px] mx-auto p-6 lg:p-10">
+    <div className="bg-[#fcfdff] text-gray-900 font-sans min-h-screen selection:bg-indigo-100 selection:text-indigo-700">
+      <main className="max-w-[1400px] mx-auto p-6 lg:p-12">
         
-        {/* Header */}
-        <div className="flex flex-col md:flex-row justify-between items-start md:items-center mb-16 gap-6 relative">
-          <div className="absolute -left-20 -top-20 w-64 h-64 bg-indigo-600/10 blur-[100px] rounded-full"></div>
-          <div className="relative z-10">
-            <h1 className="text-5xl font-extrabold tracking-tighter flex items-center gap-4 text-white italic uppercase">
-              <span className="text-indigo-500">ET</span> Learn Hub
+        {/* Header Section */}
+        <div className="flex flex-col md:flex-row justify-between items-end mb-16 gap-8">
+          <div className="max-w-3xl">
+            <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-indigo-50 text-indigo-600 text-xs font-bold uppercase tracking-widest mb-6">
+              <BookOpen size={14} strokeWidth={2.5}/> Professional Learning Hub
+            </div>
+            <h1 className="text-5xl md:text-6xl font-black tracking-tight text-gray-900 leading-[1.05] mb-6">
+              Master the Markets with <span className="text-indigo-600">Expert Guidance.</span>
             </h1>
-            <p className="text-gray-400 mt-4 text-xl font-bold italic opacity-70 max-w-2xl">
-              Master the markets with categorized visual guides. From IPO basics to complex Option strategies.
+            <p className="text-gray-500 text-xl font-medium leading-relaxed max-w-2xl">
+              Curated financial knowledge from top-tier analysts. Gain practical insights with our dynamic video curriculum.
             </p>
           </div>
-          <div className="flex gap-4 relative z-10">
-            <div className="bg-[#111] border border-gray-800 p-4 rounded-3xl flex items-center gap-4">
-               <TrendingUp className="text-green-500" />
-               <div className="text-[10px] font-black leading-tight uppercase tracking-widest">Learning Streak<br/><span className="text-white text-sm">12 Days</span></div>
-            </div>
+          <div className="hidden lg:flex gap-6">
+             <div className="bg-white border border-gray-100 p-6 rounded-[32px] shadow-sm flex items-center gap-4">
+                <div className="w-12 h-12 rounded-2xl bg-green-50 flex items-center justify-center text-green-600">
+                  <TrendingUp size={24} />
+                </div>
+                <div>
+                   <div className="text-[10px] font-bold text-gray-400 uppercase tracking-widest mb-0.5">Your Streak</div>
+                   <div className="text-xl font-black text-gray-900">12 Days</div>
+                </div>
+             </div>
           </div>
         </div>
 
-        {/* Featured Video Section */}
+        {/* Featured Card */}
         {loading ? (
-          <div className="w-full h-[500px] bg-gray-900 animate-pulse rounded-[50px] mb-20"></div>
+          <div className="w-full h-[540px] bg-gray-100 animate-pulse rounded-[48px] mb-20"></div>
         ) : data?.featured && (
-          <div 
-            className="group relative w-full h-[500px] rounded-[50px] overflow-hidden mb-20 cursor-pointer border border-white/5 shadow-2xl"
+          <section 
+            className="group relative w-full h-[540px] rounded-[48px] overflow-hidden mb-24 cursor-pointer shadow-2xl hover:shadow-indigo-200/50 transition-all duration-700 border border-gray-100"
             onClick={() => setModal({ open: true, id: data.featured.id })}
           >
-            <img src={data.featured.image} className="w-full h-full object-cover opacity-60 group-hover:scale-105 transition duration-1000" />
-            <div className="absolute inset-0 bg-gradient-to-t from-black via-black/40 to-transparent"></div>
+            <img src={data.featured.image} className="w-full h-full object-cover group-hover:scale-105 transition duration-1000" />
+            <div className="absolute inset-0 bg-gradient-to-t from-gray-900 via-gray-900/40 to-transparent"></div>
             
-            <div className="absolute bottom-12 left-12 right-12 flex flex-col md:flex-row justify-between items-end md:items-center gap-8">
+            <div className="absolute bottom-12 left-12 right-12 flex flex-col md:flex-row justify-between items-end gap-8">
                <div className="max-w-3xl">
                   <div className="flex items-center gap-3 mb-6">
-                    <span className="bg-indigo-600 text-white text-[10px] font-black uppercase tracking-widest px-4 py-1.5 rounded-full">
-                      🔥 Latest Featured
+                    <span className="bg-white/20 backdrop-blur-md text-white text-[10px] font-bold uppercase tracking-widest px-4 py-2 rounded-full border border-white/30">
+                      ✨ Highly Recommended
                     </span>
-                    <span className="text-white/40 text-[10px] font-black uppercase tracking-widest flex items-center gap-2">
+                    <span className="text-white/70 text-[10px] font-bold uppercase tracking-widest flex items-center gap-2">
                        <Clock size={14}/> {data.featured.duration}
                     </span>
                   </div>
-                  <h2 className="text-5xl md:text-6xl font-black italic text-white tracking-tighter leading-none mb-4 uppercase">
+                  <h2 className="text-4xl md:text-5xl font-black text-white tracking-tight leading-tight mb-4">
                     {data.featured.title}
                   </h2>
-                  <p className="text-gray-400 font-bold italic text-lg opacity-80">{data.featured.category} • Professional Series</p>
+                  <p className="text-white/70 font-semibold text-lg">{data.featured.category} • Advanced Certification Series</p>
                </div>
-               <div className="bg-white text-black p-8 rounded-full group-hover:bg-indigo-500 group-hover:text-white transition shadow-2xl">
-                 <PlayCircle size={48} strokeWidth={1.5} />
+               <div className="bg-white text-indigo-600 p-8 rounded-full shadow-2xl group-hover:bg-indigo-600 group-hover:text-white transform group-hover:scale-110 transition-all duration-500">
+                 <Play size={32} fill="currentColor" strokeWidth={0} />
                </div>
             </div>
-          </div>
+          </section>
         )}
 
-        {/* Categories & Content */}
-        <div className="relative z-10">
-          <div className="flex items-center gap-3 mb-8">
-             <BookOpen className="text-indigo-500" size={24}/>
-             <h2 className="text-2xl font-black italic uppercase tracking-tight">Explore Categories</h2>
+        {/* Categories Navigation */}
+        <section className="relative mb-12">
+          <div className="flex items-center justify-between mb-8">
+             <div className="flex items-center gap-3">
+               <h2 className="text-2xl font-black text-gray-900 tracking-tight">Browse Topics</h2>
+             </div>
+             <div className="text-sm font-bold text-indigo-600 flex items-center gap-1 cursor-pointer hover:underline">
+               View All <ChevronRight size={16}/>
+             </div>
           </div>
           
           <CategoryTabs 
-            categories={data?.categories?.map((c: any) => c.name) || []} 
+            categories={categories} 
             active={activeCategory} 
-            onChange={setActiveCategory} 
+            onChange={(cat) => {
+              router.push(`/markets/learning?cat=${cat}`);
+              setActiveCategory(cat);
+            }} 
           />
 
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-8">
+          {error && (
+            <div className="bg-amber-50 border border-amber-100 p-6 rounded-3xl flex items-center gap-4 mb-12 text-amber-800 font-bold italic">
+               <Info className="text-amber-500" /> {error}
+            </div>
+          )}
+
+          {/* Videos Grid */}
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-8">
             {loading ? (
-              [...Array(4)].map((_, i) => <SkeletonCard key={i} />)
+              [...Array(8)].map((_, i) => <SkeletonCard key={i} />)
             ) : (
               activeVideos.map((video: any, i: number) => (
                 <div 
                   key={i} 
-                  className="group bg-[#111] border border-gray-800 hover:border-indigo-500/50 rounded-[32px] overflow-hidden transition cursor-pointer flex flex-col shadow-2xl relative"
+                  className="group bg-white border border-gray-100 hover:border-indigo-200 rounded-[32px] overflow-hidden transition-all duration-300 cursor-pointer flex flex-col shadow-sm hover:shadow-xl hover:-translate-y-1"
                   onClick={() => setModal({ open: true, id: video.id })}
                 >
-                  <div className="relative h-44 w-full overflow-hidden">
-                    <img src={video.image} alt={video.title} className="w-full h-full object-cover opacity-60 group-hover:opacity-100 group-hover:scale-110 transition duration-700" />
-                    <div className="absolute inset-0 bg-gradient-to-t from-[#111] to-transparent"></div>
-                    <div className="absolute inset-0 flex items-center justify-center opacity-0 group-hover:opacity-100 transition duration-300">
-                       <PlayCircle size={48} className="text-indigo-500 drop-shadow-2xl" strokeWidth={1.5}/>
+                  <div className="relative h-48 w-full overflow-hidden">
+                    <img src={video.image} alt={video.title} className="w-full h-full object-cover group-hover:scale-110 transition duration-700" />
+                    <div className="absolute inset-0 bg-gray-900/0 group-hover:bg-gray-900/20 transition duration-300"></div>
+                    <div className="absolute inset-0 flex items-center justify-center translate-y-4 opacity-0 group-hover:translate-y-0 group-hover:opacity-100 transition duration-300">
+                       <div className="bg-white/90 backdrop-blur-md p-4 rounded-full shadow-xl">
+                          <Play size={24} className="text-indigo-600 fill-indigo-600" />
+                       </div>
+                    </div>
+                    <div className="absolute bottom-4 right-4 bg-gray-900/80 backdrop-blur-md text-white px-2 py-1 rounded-md text-[10px] font-bold">
+                       {video.duration}
                     </div>
                   </div>
                   
-                  <div className="p-8 flex flex-col flex-grow">
-                    <h3 className="text-lg font-black text-gray-100 mb-2 leading-tight group-hover:text-indigo-400 transition truncate-2">
+                  <div className="p-7 flex flex-col flex-grow">
+                    <h3 className="text-md font-bold text-gray-900 mb-4 leading-snug group-hover:text-indigo-600 transition line-clamp-2">
                       {video.title}
                     </h3>
                     
-                    <div className="mt-auto pt-6 border-t border-gray-900/50 flex justify-between items-center text-[10px] font-black text-gray-500 tracking-widest uppercase italic">
-                      <span className="flex items-center gap-1.5"><Clock size={14}/> {video.duration}</span>
-                      <span className="flex items-center gap-1.5 px-3 py-1 bg-white/5 rounded-full border border-gray-800">Video</span>
+                    <div className="mt-auto pt-5 border-t border-gray-50 flex justify-between items-center text-[11px] font-bold text-gray-400 uppercase tracking-widest">
+                      <span className="flex items-center gap-1.5"><Clock size={14}/> High Definition</span>
+                      <span className="flex items-center gap-1.5 px-3 py-1 bg-indigo-50 text-indigo-600 rounded-full">Course Video</span>
                     </div>
                   </div>
                 </div>
               ))
             )}
           </div>
-        </div>
+        </section>
 
-        {/* Footer Insight */}
-        <div className="mt-32 p-16 rounded-[60px] bg-gradient-to-br from-[#111] to-black border border-white/5 relative overflow-hidden shadow-2xl">
-           <div className="absolute top-0 right-0 w-96 h-96 bg-indigo-600/5 blur-[120px] rounded-full"></div>
-           <div className="flex flex-col md:flex-row items-center justify-between gap-12 relative z-10">
-              <div className="max-w-2xl">
-                 <div className="flex items-center gap-3 mb-8">
-                    <Info size={32} className="text-indigo-500" />
-                    <span className="text-[12px] font-black uppercase tracking-[0.4em] text-indigo-400">Personalized Learning</span>
+        {/* Community Call to Action */}
+        <div className="mt-32 p-16 rounded-[48px] bg-indigo-600 text-white relative overflow-hidden shadow-2xl">
+           <div className="absolute top-0 right-0 w-96 h-96 bg-white/10 blur-[100px] rounded-full"></div>
+           <div className="absolute -bottom-20 -left-20 w-80 h-80 bg-black/10 blur-[80px] rounded-full"></div>
+           
+           <div className="flex flex-col lg:flex-row items-center justify-between gap-12 relative z-10">
+              <div className="max-w-3xl text-center lg:text-left">
+                 <div className="flex items-center justify-center lg:justify-start gap-3 mb-8">
+                    <Star size={32} className="text-amber-300 fill-amber-300" />
+                    <span className="text-[12px] font-bold uppercase tracking-[0.3em] text-white/80">Premium Access Unleashed</span>
                  </div>
-                 <h2 className="text-4xl md:text-5xl font-black italic mb-8 leading-tight uppercase tracking-tighter">Your AI Mentor is analyzing your gaps.</h2>
-                 <p className="text-gray-400 font-bold leading-relaxed italic opacity-80 text-xl">
-                    Based on your interest in IPOs, we've unlocked a special "Grey Market Mechanics" deep-dive for you. Keep learning to maintain your streak!
+                 <h2 className="text-4xl md:text-5xl font-black mb-8 leading-tight tracking-tight">Unlock AI-Powered Learning Paths.</h2>
+                 <p className="text-white/80 font-medium leading-relaxed italic text-xl">
+                    Join 50,000+ investors using our AI mentors to close their knowledge gaps. Get personalized recommendations based on your trading style.
                  </p>
               </div>
-              <button className="bg-indigo-600 text-white font-black px-12 py-6 rounded-2xl text-xs uppercase tracking-widest hover:bg-white hover:text-indigo-600 transition shadow-[0_15px_40px_-10px_#4f46e5]">
-                 Go To Live Sessions
+              <button className="bg-white text-indigo-600 font-black px-12 py-6 rounded-2xl text-sm uppercase tracking-widest hover:bg-gray-100 transition shadow-[0_20px_50px_-10px_rgba(255,255,255,0.3)]">
+                 Start Free Trial
               </button>
            </div>
         </div>
@@ -223,7 +295,7 @@ export default function MasterclassDashboard() {
       <style jsx global>{`
         .no-scrollbar::-webkit-scrollbar { display: none; }
         .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
-        .truncate-2 {
+        .line-clamp-2 {
           display: -webkit-box;
           -webkit-line-clamp: 2;
           -webkit-box-orient: vertical;

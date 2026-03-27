@@ -1,200 +1,406 @@
 "use client";
 
-import { useEffect, useState, useMemo } from "react";
-import { TrendingUp, TrendingDown, Clock, ChevronRight, ArrowUpDown } from "lucide-react";
-import { useRouter } from "next/navigation";
+import { useEffect, useState, useCallback, useMemo } from "react";
+import {
+  TrendingUp,
+  TrendingDown,
+  Clock,
+  RefreshCw,
+  ArrowUpDown,
+  Info,
+  ChevronRight,
+  ArrowLeft,
+  TrendingDown as BearishIcon,
+} from "lucide-react";
+import Link from "next/link";
 
 // --- Sub-components ---
 
 const MarketStatusBadge = () => {
   const [now, setNow] = useState(new Date());
-  
+
   useEffect(() => {
     const timer = setInterval(() => setNow(new Date()), 1000);
     return () => clearInterval(timer);
   }, []);
 
-  const isMarketOpen = useMemo(() => {
-    const hours = now.getHours();
-    const minutes = now.getMinutes();
-    const time = hours * 60 + minutes;
-    // Mock NSE hours: 9:15 AM (555) to 3:30 PM (930)
-    return time >= 555 && time <= 930 && now.getDay() !== 0 && now.getDay() !== 6;
-  }, [now]);
-
   return (
-    <div className="flex items-center gap-3 bg-gray-50 px-4 py-2 rounded-2xl border border-gray-100">
-      <div className={`w-2 h-2 rounded-full animate-pulse ${isMarketOpen ? 'bg-green-500 shadow-[0_0_8px_#22c55e]' : 'bg-red-500 shadow-[0_0_8px_#ef4444]'}`}></div>
-      <span className={`text-[10px] font-black uppercase tracking-widest ${isMarketOpen ? 'text-green-600' : 'text-red-600'}`}>
-        Market {isMarketOpen ? 'Open' : 'Closed'}
-      </span>
-      <span className="text-[10px] font-bold text-gray-400 border-l border-gray-200 pl-3">
-        As on {now.toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' })} {now.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false })} IST
+    <div className="flex items-center gap-2 bg-gray-50 border border-gray-100 px-3 py-1.5 rounded-lg">
+      <div className="flex items-center gap-1.5 border-r border-gray-200 pr-3">
+        <span className="text-[10px] font-black text-red-600 uppercase tracking-tight">
+          Closed
+        </span>
+        <div className="w-1.5 h-1.5 rounded-full bg-red-600"></div>
+      </div>
+      <span className="text-[10px] font-bold text-gray-400">
+        As on{" "}
+        {now.toLocaleDateString("en-GB", {
+          day: "2-digit",
+          month: "short",
+          year: "numeric",
+        })}{" "}
+        {now.toLocaleTimeString("en-GB", {
+          hour: "2-digit",
+          minute: "2-digit",
+        })}{" "}
+        IST
       </span>
     </div>
   );
 };
 
-const ProgressBar = ({ advances, declines, total }: { advances: number, declines: number, total: number }) => {
-  const advPct = (advances / total) * 100;
+const AdvanceDeclineBar = ({
+  advances,
+  declines,
+  total,
+}: {
+  advances: number;
+  declines: number;
+  total: number;
+}) => {
+  const advPct = total > 0 ? (advances / total) * 100 : 0;
   return (
-    <div className="flex flex-col gap-1 w-32">
-      <div className="flex justify-between text-[9px] font-black uppercase tracking-tighter">
+    <div className="flex flex-col gap-1 w-full max-w-[120px]">
+      <div className="flex justify-between text-[9px] font-black tracking-tighter">
         <span className="text-green-600">{advances}</span>
         <span className="text-red-600">{declines}</span>
       </div>
-      <div className="h-1.5 w-full bg-gray-100 rounded-full overflow-hidden flex">
-        <div style={{ width: `${advPct}%` }} className="h-full bg-green-500 shadow-[0_0_10px_rgba(34,197,94,0.4)]"></div>
-        <div className="h-full bg-red-500 shadow-[0_0_10px_rgba(239,68,68,0.4)] flex-1"></div>
+      <div className="h-1.5 w-full bg-gray-100 rounded-full overflow-hidden flex border border-gray-200">
+        <div
+          style={{ width: `${advPct}%` }}
+          className="h-full bg-green-500 transition-all duration-500"
+        ></div>
+        <div className="h-full bg-red-500 flex-1 transition-all duration-500"></div>
       </div>
     </div>
   );
 };
 
-const PerformanceCell = ({ value }: { value: string }) => {
-  const isPositive = value.startsWith('+');
+const ReturnCell = ({
+  value,
+  showArrow = true,
+}: {
+  value: number;
+  showArrow?: boolean;
+}) => {
+  const isPositive = value >= 0;
   return (
-    <div className={`flex items-center justify-end gap-1 font-black tabular-nums ${isPositive ? 'text-green-600' : 'text-red-600'}`}>
-      <span>{value}</span>
-      {isPositive ? <TrendingUp size={12} /> : <TrendingDown size={12} />}
+    <div
+      className={`flex items-center justify-end gap-1 font-bold tabular-nums text-[12px] ${isPositive ? "text-green-600" : "text-red-500"}`}
+    >
+      <span>{value}%</span>
+      {showArrow &&
+        (isPositive ? (
+          <TrendingUp size={10} strokeWidth={3} />
+        ) : (
+          <TrendingDown size={10} strokeWidth={3} />
+        ))}
     </div>
   );
 };
 
-const SkeletonRow = () => (
-  <tr className="animate-pulse border-b border-gray-50">
-    <td className="px-6 py-4"><div className="h-4 bg-gray-100 rounded w-32"></div></td>
-    <td className="px-6 py-4"><div className="h-4 bg-gray-100 rounded w-20 ml-auto"></div></td>
-    <td className="px-6 py-4"><div className="h-4 bg-gray-100 rounded w-16 ml-auto"></div></td>
-    <td className="px-6 py-4"><div className="h-6 bg-gray-100 rounded w-32 ml-auto"></div></td>
-    {[...Array(7)].map((_, i) => (
-      <td key={i} className="px-6 py-4"><div className="h-4 bg-gray-100 rounded w-12 ml-auto"></div></td>
-    ))}
-  </tr>
-);
-
-// --- Main Component ---
-
 export default function SectorsPage() {
-  const [sectors, setSectors] = useState<any[]>([]);
+  const [data, setData] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState(false);
-  const router = useRouter();
+  const [sortConfig, setSortConfig] = useState<{
+    key: string;
+    direction: "asc" | "desc";
+  } | null>(null);
+  const scrollContainerRef = (useCallback as any)(null); // We'll use a direct ref
 
-  const fetchSectors = async () => {
+  const fetchSectors = useCallback(async () => {
     try {
       const { api } = await import("@/lib/api");
-      const res = await api.get(`/markets/sectors`);
-      setSectors(res.data.sectors);
-      setError(false);
+      const res = await api.get("/markets/sectors");
+      setData(res.data);
     } catch (err) {
-      console.error(err);
-      setError(true);
+      console.error("Failed to fetch sector performance:", err);
     } finally {
       setLoading(false);
     }
+  }, []);
+
+  const scrollRight = () => {
+    const el = document.getElementById("sector-table-container");
+    if (el) el.scrollBy({ left: 300, behavior: "smooth" });
+  };
+
+  const scrollLeftNav = () => {
+    const el = document.getElementById("sector-table-container");
+    if (el) el.scrollBy({ left: -300, behavior: "smooth" });
   };
 
   useEffect(() => {
     fetchSectors();
-    const interval = setInterval(fetchSectors, 30000); // 30s auto-refresh
+    const interval = setInterval(fetchSectors, 60000);
     return () => clearInterval(interval);
-  }, []);
+  }, [fetchSectors]);
 
-  if (error) {
-    return (
-      <div className="p-20 text-center">
-        <div className="text-red-500 font-black text-2xl mb-4 italic uppercase">Connection Interrupted</div>
-        <p className="text-gray-400 font-bold mb-8 italic">Unable to synchronize with NSE/BSE sector feeds.</p>
-        <button onClick={fetchSectors} className="bg-black text-white px-8 py-3 rounded-2xl font-black text-xs uppercase tracking-widest hover:bg-gray-800 transition">Retry Sync</button>
-      </div>
-    );
-  }
+  const sortedData = useMemo(() => {
+    let sortableItems = [...data];
+    if (sortConfig !== null) {
+      sortableItems.sort((a, b) => {
+        if (a[sortConfig.key] < b[sortConfig.key]) {
+          return sortConfig.direction === "asc" ? -1 : 1;
+        }
+        if (a[sortConfig.key] > b[sortConfig.key]) {
+          return sortConfig.direction === "asc" ? 1 : -1;
+        }
+        return 0;
+      });
+    }
+    return sortableItems;
+  }, [data, sortConfig]);
+
+  const handleSort = (key: string) => {
+    let direction: "asc" | "desc" = "desc";
+    if (
+      sortConfig &&
+      sortConfig.key === key &&
+      sortConfig.direction === "desc"
+    ) {
+      direction = "asc";
+    }
+    setSortConfig({ key, direction });
+  };
 
   return (
-    <div className="p-8 max-w-[1400px] mx-auto">
-      <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-6 mb-10">
-        <div>
-          <h1 className="text-4xl font-black text-black tracking-tighter uppercase italic">All Sectors</h1>
-          <p className="text-gray-400 mt-1 font-bold tracking-wide italic">Indian Stock Market Sectors Hub</p>
+    <div className="min-h-screen bg-white text-gray-900 p-8 font-sans">
+      <div className="max-w-full mx-auto px-4">
+        {/* BREADCRUMB / HEADER */}
+        <div className="flex flex-col gap-2 mb-8 max-w-[1400px]">
+          <div className="flex items-center gap-1.5 text-[10px] font-bold text-gray-400 uppercase tracking-widest">
+            <span>Home</span>
+            <ChevronRight size={10} />
+            <span>Markets</span>
+            <ChevronRight size={10} />
+            <span className="text-gray-900">Sectors</span>
+          </div>
+          <div className="flex justify-between items-end border-b border-gray-100 pb-6">
+            <div>
+              <h1 className="text-3xl font-black tracking-tight text-gray-900 flex items-center gap-4">
+                All Sectors - Indian Stock Market Sectors
+              </h1>
+              <p className="text-gray-500 text-xs font-medium mt-2 max-w-3xl leading-relaxed">
+                Analyse the latest trend in major sectors by tracking the change
+                in market-cap of individual sectors daily, quarterly, monthly,
+                half-yearly and beyond.
+              </p>
+            </div>
+            <MarketStatusBadge />
+          </div>
         </div>
-        <MarketStatusBadge />
-      </div>
 
-      <div className="bg-white rounded-[40px] border border-gray-100 shadow-2xl overflow-hidden">
-        <div className="overflow-x-auto">
-          <table className="w-full text-left border-collapse">
-            <thead className="sticky top-0 bg-gray-50 z-10">
-              <tr className="border-b border-gray-100 italic">
-                <th className="px-6 py-5 text-[10px] font-black uppercase text-gray-400 tracking-widest whitespace-nowrap">
-                  Sector Name <ArrowUpDown size={10} className="inline ml-1 opacity-40" />
-                </th>
-                <th className="px-6 py-5 text-[10px] font-black uppercase text-gray-400 tracking-widest text-right whitespace-nowrap">
-                  MCap (₹ Cr.)
-                </th>
-                <th className="px-6 py-5 text-[10px] font-black uppercase text-gray-400 tracking-widest text-right whitespace-nowrap">
-                  Companies
-                </th>
-                <th className="px-6 py-5 text-[10px] font-black uppercase text-gray-400 tracking-widest text-right whitespace-nowrap">
-                  Advances / Declines
-                </th>
-                {['1D', '1W', '1M', '3M', '6M', '1Y', '3Y'].map(period => (
-                  <th key={period} className="px-6 py-5 text-[10px] font-black uppercase text-gray-400 tracking-widest text-right whitespace-nowrap">
-                    {period} Chg %
-                  </th>
-                ))}
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-gray-50">
-              {loading ? (
-                [...Array(5)].map((_, i) => <SkeletonRow key={i} />)
-              ) : (
-                sectors?.map((sector, i) => (
-                  <tr 
-                    key={i} 
-                    className="hover:bg-gray-50/80 transition group cursor-pointer"
-                    onClick={() => router.push(`/markets/sectors/${sector.name.toLowerCase().replace(/\s+/g, '-')}`)}
+        {/* TABLE WRAPPER WITH SLIDER */}
+        <div className="relative group max-w-full">
+          {/* Slider Buttons */}
+          <div className="absolute right-0 top-1/2 -translate-y-1/2 z-30 flex flex-col gap-2 pr-4 shadow-[-20px_0_30px_white]">
+            <button
+              onClick={scrollLeftNav}
+              className="w-10 h-10 bg-[#0055ff] text-white rounded-full shadow-xl flex items-center justify-center hover:bg-blue-700 transition-all border-2 border-white scale-90 hover:scale-100"
+            >
+              <ArrowLeft size={20} strokeWidth={3} />
+            </button>
+            <button
+              onClick={scrollRight}
+              className="w-10 h-10 bg-[#0055ff] text-white rounded-full shadow-xl flex items-center justify-center hover:bg-blue-700 transition-all border-2 border-white scale-90 hover:scale-100"
+            >
+              <ChevronRight size={20} strokeWidth={3} />
+            </button>
+          </div>
+
+          <div
+            id="sector-table-container"
+            className="bg-white border border-gray-100 rounded-xl overflow-x-auto shadow-[0_4px_24px_rgba(0,0,0,0.06)] no-scrollbar relative"
+            style={{ scrollBehavior: "smooth" }}
+          >
+            <table className="w-full text-left border-collapse min-w-[1200px]">
+              <thead className="bg-[#f8f8f8] border-b border-gray-100">
+                <tr>
+                  <th
+                    onClick={() => handleSort("sector")}
+                    className="px-4 py-4 cursor-pointer hover:bg-gray-100 transition whitespace-nowrap"
                   >
-                    <td className="px-6 py-6">
-                      <div className="font-extrabold text-black group-hover:text-red-600 transition flex items-center gap-2">
-                        {sector.name}
-                        <ChevronRight size={14} className="opacity-0 group-hover:opacity-100 -translate-x-2 group-hover:translate-x-0 transition" />
-                      </div>
-                    </td>
-                    <td className="px-6 py-6 text-right font-black text-xs tabular-nums text-gray-600">
-                      {sector.m_cap.toLocaleString()}
-                    </td>
-                    <td className="px-6 py-6 text-right font-black text-xs tabular-nums text-gray-600">
-                      {sector.companies}
-                    </td>
-                    <td className="px-6 py-6 text-right flex justify-end">
-                      <ProgressBar advances={sector.advances} declines={sector.declines} total={sector.companies} />
-                    </td>
-                    <td className="px-6 py-6"><PerformanceCell value={sector.change_1d} /></td>
-                    <td className="px-6 py-6"><PerformanceCell value={sector.change_1w} /></td>
-                    <td className="px-6 py-6"><PerformanceCell value={sector.change_1m} /></td>
-                    <td className="px-6 py-6"><PerformanceCell value={sector.change_3m} /></td>
-                    <td className="px-6 py-6"><PerformanceCell value={sector.change_6m} /></td>
-                    <td className="px-6 py-6"><PerformanceCell value={sector.change_1y} /></td>
-                    <td className="px-6 py-6"><PerformanceCell value={sector.change_3y} /></td>
-                  </tr>
-                ))
-              )}
-            </tbody>
-          </table>
+                    <span className="flex items-center gap-1 text-[10px] font-bold text-gray-500 uppercase tracking-tight">
+                      Sector Name{" "}
+                      <ArrowUpDown size={10} className="text-gray-300" />
+                    </span>
+                  </th>
+                  <th
+                    onClick={() => handleSort("m_cap")}
+                    className="px-4 py-4 text-right cursor-pointer hover:bg-gray-100 transition whitespace-nowrap"
+                  >
+                    <span className="flex items-center justify-end gap-1 text-[10px] font-bold text-gray-500 uppercase tracking-tight">
+                      MCap (₹ Cr.){" "}
+                      <ArrowUpDown size={10} className="text-gray-300" />
+                    </span>
+                  </th>
+                  <th
+                    key="adv-dec"
+                    className="px-4 py-4 text-[10px] font-bold text-gray-500 uppercase tracking-tight"
+                  >
+                    Advances/Declines
+                  </th>
+                  {["1d", "1w", "1m", "3m", "6m", "1y", "3y", "5y"].map(
+                    (period) => (
+                      <th
+                        key={period}
+                        onClick={() => handleSort(period)}
+                        className="px-4 py-4 text-right cursor-pointer hover:bg-gray-100 transition whitespace-nowrap"
+                      >
+                        <span className="flex items-center justify-end gap-1 text-[10px] font-bold text-gray-500 uppercase tracking-tight">
+                          {period.toUpperCase()} Chg%{" "}
+                          <ArrowUpDown size={10} className="text-gray-300" />
+                        </span>
+                      </th>
+                    ),
+                  )}
+                  <th
+                    onClick={() => handleSort("sales_cagr")}
+                    className="px-4 py-4 text-right cursor-pointer hover:bg-gray-100 transition whitespace-nowrap"
+                  >
+                    <span className="flex items-center justify-end gap-1 text-[10px] font-bold text-gray-500 uppercase tracking-tight">
+                      Sales 3Y CAGR{" "}
+                      <ArrowUpDown size={10} className="text-gray-300" />
+                    </span>
+                  </th>
+                  <th
+                    onClick={() => handleSort("profit_cagr")}
+                    className="px-4 py-4 text-right cursor-pointer hover:bg-gray-100 transition whitespace-nowrap"
+                  >
+                    <span className="flex items-center justify-end gap-1 text-[10px] font-bold text-gray-500 uppercase tracking-tight">
+                      Profit 3Y CAGR{" "}
+                      <ArrowUpDown size={10} className="text-gray-300" />
+                    </span>
+                  </th>
+                  <th
+                    onClick={() => handleSort("pe")}
+                    className="px-4 py-4 text-right cursor-pointer hover:bg-gray-100 transition whitespace-nowrap"
+                  >
+                    <span className="flex items-center justify-end gap-1 text-[10px] font-bold text-gray-500 uppercase tracking-tight">
+                      P/E Ratio{" "}
+                      <ArrowUpDown size={10} className="text-gray-300" />
+                    </span>
+                  </th>
+                  <th
+                    onClick={() => handleSort("margin")}
+                    className="px-4 py-4 text-right cursor-pointer hover:bg-gray-100 transition whitespace-nowrap"
+                  >
+                    <span className="flex items-center justify-end gap-1 text-[10px] font-bold text-gray-500 uppercase tracking-tight">
+                      Net Profit Margin{" "}
+                      <ArrowUpDown size={10} className="text-gray-300" />
+                    </span>
+                  </th>
+                  <th
+                    onClick={() => handleSort("profit_growth")}
+                    className="px-4 py-4 text-right cursor-pointer hover:bg-gray-100 transition whitespace-nowrap"
+                  >
+                    <span className="flex items-center justify-end gap-1 text-[10px] font-bold text-gray-500 uppercase tracking-tight">
+                      Profit Growth YoY{" "}
+                      <ArrowUpDown size={10} className="text-gray-300" />
+                    </span>
+                  </th>
+                  <th
+                    onClick={() => handleSort("roe_5y")}
+                    className="px-4 py-4 text-right cursor-pointer hover:bg-gray-100 transition whitespace-nowrap"
+                  >
+                    <span className="flex items-center justify-end gap-1 text-[10px] font-bold text-gray-500 uppercase tracking-tight">
+                      ROE 5Y Avg{" "}
+                      <ArrowUpDown size={10} className="text-gray-300" />
+                    </span>
+                  </th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-gray-50">
+                {loading
+                  ? [...Array(8)].map((_, i) => (
+                      <tr key={i} className="animate-pulse">
+                        <td colSpan={20} className="px-4 py-6">
+                          <div className="h-4 bg-gray-50 rounded-full w-full"></div>
+                        </td>
+                      </tr>
+                    ))
+                  : sortedData.map((item, i) => (
+                      <tr
+                        key={i}
+                        className="hover:bg-gray-50/50 transition border-b border-gray-50"
+                      >
+                        <td className="px-4 py-5">
+                          <Link
+                            href={`/markets/sectors/${item.sector.toLowerCase()}`}
+                            className="font-black text-[12px] text-gray-900 hover:text-blue-600 transition tracking-tight"
+                          >
+                            {item.sector}
+                          </Link>
+                        </td>
+                        <td className="px-4 py-5 text-right font-black text-[11px] tabular-nums text-gray-600">
+                          {(item.m_cap || 0).toLocaleString()}
+                        </td>
+                        <td className="px-4 py-5">
+                          <div className="flex justify-start">
+                            <AdvanceDeclineBar
+                              advances={item.advances}
+                              declines={item.declines}
+                              total={item.companies}
+                            />
+                          </div>
+                        </td>
+                        <td className="px-4 py-5">
+                          {" "}
+                          <ReturnCell value={item["1d"]} />{" "}
+                        </td>
+                        <td className="px-4 py-5">
+                          {" "}
+                          <ReturnCell value={item["1w"]} />{" "}
+                        </td>
+                        <td className="px-4 py-5">
+                          {" "}
+                          <ReturnCell value={item["1m"]} />{" "}
+                        </td>
+                        <td className="px-4 py-5">
+                          {" "}
+                          <ReturnCell value={item["3m"]} />{" "}
+                        </td>
+                        <td className="px-4 py-5">
+                          {" "}
+                          <ReturnCell value={item["6m"]} />{" "}
+                        </td>
+                        <td className="px-4 py-5">
+                          {" "}
+                          <ReturnCell value={item["1y"]} />{" "}
+                        </td>
+                        <td className="px-4 py-5">
+                          {" "}
+                          <ReturnCell value={item["3y"]} />{" "}
+                        </td>
+                        <td className="px-4 py-5">
+                          {" "}
+                          <ReturnCell value={item["5y"]} />{" "}
+                        </td>
+                        <td className="px-4 py-5 text-right font-bold text-[11px] tabular-nums text-gray-500">
+                          {item.sales_cagr}
+                        </td>
+                        <td className="px-4 py-5 text-right font-bold text-[11px] tabular-nums text-gray-500">
+                          {item.profit_cagr}
+                        </td>
+                        <td className="px-4 py-5 text-right font-bold text-[11px] tabular-nums text-gray-500">
+                          {item.pe}
+                        </td>
+                        <td className="px-4 py-5 text-right font-bold text-[11px] tabular-nums text-gray-500">
+                          {item.margin}
+                        </td>
+                        <td className="px-4 py-5 text-right font-bold text-[11px] tabular-nums text-gray-500">
+                          {item.profit_growth}
+                        </td>
+                        <td className="px-4 py-5 text-right font-bold text-[11px] tabular-nums text-gray-500">
+                          {item.roe_5y}
+                        </td>
+                      </tr>
+                    ))}
+              </tbody>
+            </table>
+          </div>
         </div>
-      </div>
-      
-      <div className="mt-12 bg-black p-10 rounded-[50px] flex items-center justify-between border-4 border-white shadow-2xl">
-         <div className="max-w-xl">
-            <h2 className="text-white text-3xl font-black italic uppercase italic tracking-tighter">Sectoral Heatmap Alpha</h2>
-            <p className="text-gray-400 font-bold mt-4 leading-relaxed italic">
-               Our AI is spotting institutional rotation from **IT** into **Pharma** and **Auto** based on 3-month strength relative to NIFTY50.
-            </p>
-         </div>
-         <button className="bg-red-600 text-white font-black px-12 py-4 rounded-2xl text-xs uppercase tracking-widest hover:bg-white hover:text-red-600 transition shadow-[0_0_30px_#ef4444]">
-            Generate Research
-         </button>
       </div>
     </div>
   );

@@ -1,10 +1,49 @@
 import feedparser
 import requests
 import re
+import json
 from cachetools import cached, TTLCache
 from app.core.config import settings
 
-# Cache news for 10 minutes to avoid NewsAPI limits
+# Cache news for 5 minutes
+news_cache = TTLCache(maxsize=100, ttl=300)
+
+CATEGORY_MAP = {
+    "market": "stock market india",
+    "ipo": "IPO india",
+    "economy": "indian economy",
+    "finance": "personal finance india"
+}
+
+def get_news(category: str) -> list:
+    """Fetches news from Google News RSS based on category."""
+    category = category.lower()
+    if category in news_cache:
+        return news_cache[category]
+    
+    query = CATEGORY_MAP.get(category, "stock market india")
+    rss_url = f"https://news.google.com/rss/search?q={query.replace(' ', '+')}"
+    
+    articles = []
+    try:
+        # Use feedparser directly as it handles the RSS parsing well
+        feed = feedparser.parse(rss_url)
+        for entry in feed.entries[:15]:
+            # Extract basic details
+            articles.append({
+                "title": entry.get('title'),
+                "link": entry.get('link'),
+                "published": entry.get('published', 'Recently'),
+                "source": entry.get('source', {}).get('title', 'Google News'),
+                "summary": re.sub('<[^<]+?>', '', entry.get('summary', ''))[:200] + "..."
+            })
+    except Exception as e:
+        print(f"Error fetching Google News RSS: {e}")
+        
+    news_cache[category] = articles
+    return articles
+
+# Legacy cache for personalized news
 cache = TTLCache(maxsize=50, ttl=600)
 
 ET_RSS_FEEDS = {

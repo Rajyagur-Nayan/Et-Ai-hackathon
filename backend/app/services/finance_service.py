@@ -1,5 +1,6 @@
 import yfinance as yf
 import requests
+import random
 from typing import Dict, Any, List
 from cachetools import cached, TTLCache
 from app.core.config import settings
@@ -193,7 +194,6 @@ def get_detailed_indices() -> List[Dict[str, Any]]:
         "^NSEI": "Nifty 50",
         "^BSESN": "SENSEX",
         "^NSEBANK": "Nifty Bank",
-        "NIFTY_IT.NS": "Nifty IT", # yfinance ticker for Nifty IT
     }
     
     results = []

@@ -10,7 +10,7 @@ fastapi_app = FastAPI(
 # Allow CORS for Next.js frontend
 fastapi_app.add_middleware(
     CORSMiddleware,
-    allow_origins=["http://localhost:3000"],
+    allow_origins=["*"],
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
@@ -55,6 +55,16 @@ fastapi_app.include_router(admin_router, prefix="/api/v1/admin", tags=["admin"])
 fastapi_app.include_router(auth_router, prefix="/api/v1/auth", tags=["auth"])
 fastapi_app.include_router(dashboard_router, prefix="/api/v1/dashboard", tags=["dashboard"])
 fastapi_app.include_router(markets_router, prefix="/api/v1/markets", tags=["markets"])
+
+@fastapi_app.get("/api/indices")
+def get_indices(market: str = "nse"):
+    from app.services.indices_service import get_live_indices
+    return get_live_indices(market)
+
+@fastapi_app.get("/api/fii-dii")
+def get_fii_dii_direct():
+    from app.services.fii_dii_service import get_fii_dii_activity
+    return get_fii_dii_activity()
 
 @fastapi_app.get("/")
 def read_root():

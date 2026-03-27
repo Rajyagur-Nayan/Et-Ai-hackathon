@@ -1,11 +1,13 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useSearchParams } from "next/navigation";
 import { Plus } from "lucide-react";
 
 export default function Sidebar() {
   const pathname = usePathname();
+  const searchParams = useSearchParams();
+  const currentCat = searchParams.get("cat");
 
   const menuItems = [
     { name: "Dashboard", href: "/markets/dashboard" },
@@ -13,20 +15,22 @@ export default function Sidebar() {
     { name: "Technical Signals", href: "/markets/technical-signals" },
     { name: "Sectors", href: "/markets/sectors" },
     { name: "Indices", href: "/markets/indices" },
-    { name: "ET Learn", href: "/markets/learning" },
     { name: "FII DII", href: "/markets/fii-dii" },
     { name: "Earnings", href: "/markets/earnings" },
     { name: "Corporate Actions", href: "/markets/corporate-actions" },
     { name: "Announcements", href: "/markets/announcements" },
     { name: "Technical Chart", href: "/markets/technical-chart" },
+    { name: "Golden Cross", href: "/markets/technical-signals/golden-cross" },
   ];
 
-  const masterclassItems = [
-    { name: "Sectoral Rotation", href: "/markets/masterclass/sectoral-rotation" },
-    { name: "Earnings Decoded", href: "/markets/masterclass/earnings-decoded" },
-    { name: "Price VS Value", href: "/markets/masterclass/price-vs-value" },
-    { name: "Technical Analysis", href: "/markets/masterclass/technical-analysis" },
-    { name: "Value Investing", href: "/markets/masterclass/value-investing" },
+  const learnItems = [
+    { name: "Technical Learn", href: "/markets/learning?cat=Technical" },
+    { name: "Value Learn", href: "/markets/learning?cat=Value" },
+    { name: "Earnings Learn", href: "/markets/learning?cat=Earnings" },
+    { name: "IPO Learn", href: "/markets/learning?cat=IPO" },
+    { name: "SIP Learn", href: "/markets/learning?cat=SIP" },
+    { name: "Trading Learn", href: "/markets/learning?cat=Trading" },
+    { name: "Investment Learn", href: "/markets/learning?cat=Investment" },
   ];
 
   return (
@@ -44,7 +48,7 @@ export default function Sidebar() {
             <Link
               key={item.href + item.name}
               href={item.href}
-              className={`block transition ${
+              className={`block transition flex items-center justify-between pr-2 ${
                 pathname === item.href
                   ? "font-bold text-black bg-white -ml-4 pl-8 py-2 border-l-4 border-red-500 shadow-sm"
                   : "hover:text-red-500"
@@ -58,38 +62,62 @@ export default function Sidebar() {
               )}
             </Link>
           ))}
+        </div>
+
+        {/* Section: Financial Tools */}
+        <div className="flex items-center gap-2 mt-4 font-bold text-black py-2">
+          <span className="w-1.5 h-4 bg-emerald-500 rounded"></span> Financial Tools
+        </div>
+        <div className="pl-4 space-y-3 pb-4 border-b border-gray-200">
           <Link
-            href="/markets/live-stream"
-            className={`block transition flex items-center justify-between pr-2 ${
-              pathname === "/markets/live-stream"
-                ? "font-bold text-black bg-white -ml-4 pl-8 py-2 border-l-4 border-red-500 shadow-sm"
-                : "hover:text-red-500"
+            href="/markets/calculators/sip"
+            className={`block transition ${
+              pathname === "/markets/calculators/sip"
+                ? "font-bold text-black bg-white -ml-4 pl-8 py-2 border-l-4 border-emerald-500 shadow-sm"
+                : "hover:text-emerald-500"
             }`}
           >
-            Live Stream{" "}
-            <span className="bg-red-500 text-white text-[8px] px-1 rounded uppercase">
-              New
-            </span>
+            SIP Calculator
+          </Link>
+          <Link
+            href="/markets/calculators/mutual-fund"
+            className={`block transition ${
+              pathname === "/markets/calculators/mutual-fund"
+                ? "font-bold text-black bg-white -ml-4 pl-8 py-2 border-l-4 border-emerald-500 shadow-sm"
+                : "hover:text-emerald-500"
+            }`}
+          >
+            Mutual Fund Calculator
           </Link>
         </div>
 
-        {/* Section 2 */}
+        {/* Section 2: ET Learn */}
         <div className="flex items-center gap-2 mt-4 font-bold text-black py-2">
-          <span className="w-4 h-4 rounded-full bg-black flex items-center justify-center text-white text-[10px]">
-            M
-          </span>{" "}
-          Masterclass
+          <span className="w-1.5 h-4 bg-indigo-500 rounded"></span> ET Learn Hub
         </div>
-        <div className="pl-4 space-y-3 pb-4">
-          {masterclassItems.map((item) => (
-            <Link
-              key={item.name}
-              href={item.href}
-              className="block hover:text-red-500 transition"
-            >
-              {item.name}
-            </Link>
-          ))}
+        <div className="pl-4 space-y-3 pb-4 border-b border-gray-200">
+          {learnItems.map((item) => {
+            const itemCat = item.href.split("?cat=")[1];
+            // Highlight Technical by default if no cat param is present
+            const isActive =
+              pathname === "/markets/learning" &&
+              (currentCat === itemCat ||
+                (!currentCat && itemCat === "Technical"));
+
+            return (
+              <Link
+                key={item.href + item.name}
+                href={item.href}
+                className={`block transition ${
+                  isActive
+                    ? "font-bold text-black bg-white -ml-4 pl-8 py-2 border-l-4 border-indigo-500 shadow-sm"
+                    : "hover:text-indigo-500"
+                }`}
+              >
+                {item.name}
+              </Link>
+            );
+          })}
         </div>
 
         {/* Other links */}
@@ -97,15 +125,28 @@ export default function Sidebar() {
           <Link
             href="/markets/watchlist"
             className={`flex items-center gap-2 font-bold transition ${
-              pathname === "/markets/watchlist" ? "text-amber-500" : "hover:text-red-500"
+              pathname === "/markets/watchlist"
+                ? "text-amber-500"
+                : "hover:text-red-500"
             }`}
           >
-            <span className={pathname === "/markets/watchlist" ? "text-amber-500" : "text-red-500"}>★</span> My Watchlist
+            <span
+              className={
+                pathname === "/markets/watchlist"
+                  ? "text-amber-500"
+                  : "text-red-500"
+              }
+            >
+              ★
+            </span>{" "}
+            My Watchlist
           </Link>
           <Link
             href="/markets/news"
             className={`flex items-center gap-2 font-bold transition ${
-              pathname === "/markets/news" ? "text-red-500 underline" : "hover:text-red-500"
+              pathname === "/markets/news"
+                ? "text-red-500 underline"
+                : "hover:text-red-500"
             }`}
           >
             <span>📰</span> News
@@ -113,7 +154,9 @@ export default function Sidebar() {
           <Link
             href="/markets/stock-recos"
             className={`flex items-center gap-2 font-bold transition ${
-              pathname === "/markets/stock-recos" ? "text-blue-500" : "hover:text-red-500"
+              pathname === "/markets/stock-recos"
+                ? "text-blue-500"
+                : "hover:text-red-500"
             }`}
           >
             <span>📊</span> Stock Recos
@@ -121,7 +164,9 @@ export default function Sidebar() {
           <Link
             href="/markets/screeners"
             className={`flex items-center gap-2 font-bold transition ${
-              pathname === "/markets/screeners" ? "text-purple-500" : "hover:text-red-500"
+              pathname === "/markets/screeners"
+                ? "text-purple-500"
+                : "hover:text-red-500"
             }`}
           >
             <span>🔍</span> Screeners
@@ -139,18 +184,6 @@ export default function Sidebar() {
             </span>
             <span className="bg-red-500 text-white text-[8px] px-1 rounded uppercase">
               New
-            </span>
-          </Link>
-          <Link
-            href="/markets/ai-mode"
-            className={`flex items-center justify-between font-bold transition pr-2 ${
-              pathname === "/markets/ai-mode"
-                ? "font-bold text-black bg-white -ml-4 pl-8 py-2 border-l-4 border-red-500 shadow-sm"
-                : "hover:text-red-500"
-            }`}
-          >
-            <span className="flex items-center gap-2">
-              <span>🤖</span> AI Mode
             </span>
           </Link>
         </div>

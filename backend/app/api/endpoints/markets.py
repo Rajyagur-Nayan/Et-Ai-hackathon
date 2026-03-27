@@ -3,6 +3,8 @@ from typing import Dict, Any, List
 import random
 from app.services.finance_service import get_market_summary, get_top_movers, get_detailed_indices
 from app.services.news_service import get_personalized_news
+from app.services.video_service import get_videos
+from app.services.fii_dii_service import get_fii_dii_activity
 
 router = APIRouter()
 
@@ -91,86 +93,28 @@ def get_markets_indices() -> List[Dict[str, Any]]:
     return get_detailed_indices()
 
 @router.get("/sectors")
-def get_markets_sectors() -> Dict[str, Any]:
-    """Returns detailed sectoral performance and participation data."""
-    sectors = [
-        {
-            "name": "Nifty Auto",
-            "m_cap": 245678,
-            "companies": 15,
-            "advances": 11,
-            "declines": 4,
-            "change_1d": "+1.24%",
-            "change_1w": "+2.45%",
-            "change_1m": "+5.60%",
-            "change_3m": "+12.30%",
-            "change_6m": "+18.45%",
-            "change_1y": "+34.20%",
-            "change_3y": "+112.50%",
-            "status": "Bullish"
-        },
-        {
-            "name": "Nifty IT",
-            "m_cap": 567890,
-            "companies": 10,
-            "advances": 2,
-            "declines": 8,
-            "change_1d": "-0.45%",
-            "change_1w": "-1.20%",
-            "change_1m": "-2.15%",
-            "change_3m": "+0.45%",
-            "change_6m": "-4.30%",
-            "change_1y": "+8.90%",
-            "change_3y": "+45.60%",
-            "status": "Bearish"
-        },
-        {
-            "name": "Nifty Bank",
-            "m_cap": 890123,
-            "companies": 12,
-            "advances": 6,
-            "declines": 6,
-            "change_1d": "+0.88%",
-            "change_1w": "+1.10%",
-            "change_1m": "+3.40%",
-            "change_3m": "+5.20%",
-            "change_6m": "+9.15%",
-            "change_1y": "+15.30%",
-            "change_3y": "+67.80%",
-            "status": "Neutral"
-        },
-        {
-            "name": "Nifty Pharma",
-            "m_cap": 312456,
-            "companies": 20,
-            "advances": 16,
-            "declines": 4,
-            "change_1d": "+2.10%",
-            "change_1w": "+3.20%",
-            "change_1m": "+7.10%",
-            "change_3m": "+10.15%",
-            "change_6m": "+14.20%",
-            "change_1y": "+22.50%",
-            "change_3y": "+89.00%",
-            "status": "Bullish"
-        },
-        {
-            "name": "Nifty FMCG",
-            "m_cap": 423567,
-            "companies": 15,
-            "advances": 7,
-            "declines": 8,
-            "change_1d": "-0.15%",
-            "change_1w": "+0.40%",
-            "change_1m": "-1.10%",
-            "change_3m": "+2.15%",
-            "change_6m": "+5.40%",
-            "change_1y": "+12.10%",
-            "change_3y": "+34.50%",
-            "status": "Neutral"
-        },
-    ]
-    return {"sectors": sectors}
+async def get_sectors():
+    """Returns live sectoral performance data aggregated from yfinance."""
+    from app.services.sector_data import get_sector_performance
+    return get_sector_performance()
+
+@router.get("/sectors/{sector_name}/constituents")
+async def get_sector_constituents_data(sector_name: str):
+    """Returns the list of stocks in a specific sector with basic price and return info."""
+    from app.services.sector_data import get_sector_constituents
+    return get_sector_constituents(sector_name)
+
+@router.get("/indices")
+async def get_indices(market: str = "nse"):
+    """Returns live performance data for major NSE/BSE indices using yfinance."""
+    from app.services.indices_data import get_indices_performance
+    return get_indices_performance(market)
+
+@router.get("/market/indices")
+async def get_clean_market_indices():
+    """Returns stable market index data with retries and caching."""
+    from app.services.market_indices import get_market_indices_data
+    return get_market_indices_data()
 
 @router.get("/stocks/{symbol}")
 def get_stock_detail(symbol: str) -> Dict[str, Any]:
@@ -195,19 +139,9 @@ def get_stock_detail(symbol: str) -> Dict[str, Any]:
     }
 
 @router.get("/fii-dii")
-def get_fii_dii_data() -> Dict[str, Any]:
-    """Returns detailed FII and DII activity data."""
-    return {
-        "cash_market": [
-            {"date": "Mar 22, 2026", "fii": -5518.39, "dii": 5706.23},
-            {"date": "Mar 21, 2026", "fii": -1245.20, "dii": 2104.50},
-            {"date": "Mar 20, 2026", "fii": 450.15, "dii": -312.40},
-        ],
-        "fo_activity": [
-            {"index": "Nifty Bank", "fii_calls": 125000, "fii_puts": 142000, "sentiment": "Bearish"},
-            {"index": "Nifty 50", "fii_calls": 312000, "fii_puts": 285000, "sentiment": "Bullish"},
-        ]
-    }
+def get_fii_dii_data() -> List[Dict[str, Any]]:
+    """Returns detailed FII and DII activity data from NSE/yfinance."""
+    return get_fii_dii_activity()
 
 @router.get("/earnings")
 def get_earnings_hub() -> Dict[str, Any]:
@@ -334,45 +268,67 @@ def get_market_screeners() -> Dict[str, Any]:
         ]
     }
 
+@router.get("/videos/{category}")
+def get_category_videos(category: str):
+    """Returns dynamic videos for a specific category."""
+    videos = get_videos(category)
+    return {"category": category, "videos": videos}
+
 @router.get("/learning/videos")
 def get_learning_videos() -> Dict[str, Any]:
     """Returns curated YouTube videos categorized by financial topics."""
+    categories = ["IPO", "SIP", "Trading", "Investment"]
+    dynamic_categories = []
+    
+    for cat in categories:
+        videos = get_videos(cat)
+        # Format for the frontend: thumbnail -> image, videoId -> id
+        formatted_videos = [
+            {
+                "title": v["title"],
+                "id": v["videoId"],
+                "duration": v["duration"],
+                "image": v["thumbnail"]
+            } for v in videos[:4]
+        ]
+        dynamic_categories.append({
+            "name": cat,
+            "videos": formatted_videos
+        })
+    
+    # Featured video from the first category if available
+    featured = None
+    if dynamic_categories and dynamic_categories[0]["videos"]:
+        v = dynamic_categories[0]["videos"][0]
+        featured = {
+            "title": v["title"],
+            "id": v["id"],
+            "category": dynamic_categories[0]["name"],
+            "duration": v["duration"],
+            "image": v["image"]
+        }
+
     return {
-        "featured": {
+        "featured": featured or {
             "title": "Nifty at 23,000: Strategy for 2026",
             "id": "dQw4w9WgXcQ",
             "category": "Market Outlook",
             "duration": "12:45",
             "image": "https://images.unsplash.com/photo-1611974789855-9c2a0a7236a3?q=80&w=1200"
         },
-        "categories": [
-            {
-                "name": "IPO",
-                "videos": [
-                    {"title": "Analyzing an IPO Prospectus", "id": "dQw4w9WgXcQ", "duration": "08:20", "image": "https://images.unsplash.com/photo-1590283603385-17ffb3a7f29f?q=80&w=400"},
-                    {"title": "Grey Market Premium (GMP)", "id": "dQw4w9WgXcQ", "duration": "06:15", "image": "https://images.unsplash.com/photo-1642543492481-44e81e3914a7?q=80&w=400"},
-                ]
-            },
-            {
-                "name": "SIP",
-                "videos": [
-                    {"title": "Power of Compounding", "id": "dQw4w9WgXcQ", "duration": "10:30", "image": "https://images.unsplash.com/photo-1579532537598-459ecdaf39cc?q=80&w=400"},
-                    {"title": "SIP vs Lumpsum", "id": "dQw4w9WgXcQ", "duration": "07:45", "image": "https://images.unsplash.com/photo-1551288049-bebda4e38f71?q=80&w=400"},
-                ]
-            },
-            {
-                "name": "Trading",
-                "videos": [
-                    {"title": "Intraday for Beginners", "id": "dQw4w9WgXcQ", "duration": "15:20", "image": "https://images.unsplash.com/photo-1611974789855-9c2a0a7236a3?q=80&w=400"},
-                    {"title": "Option Chain Analysis", "id": "dQw4w9WgXcQ", "duration": "22:10", "image": "https://images.unsplash.com/photo-1590283603385-17ffb3a7f29f?q=80&w=400"},
-                ]
-            },
-            {
-                "name": "Investment",
-                "videos": [
-                    {"title": "Reading Balance Sheets", "id": "dQw4w9WgXcQ", "duration": "18:40", "image": "https://images.unsplash.com/photo-1642543492481-44e81e3914a7?q=80&w=400"},
-                    {"title": "Value vs Growth", "id": "dQw4w9WgXcQ", "duration": "12:15", "image": "https://images.unsplash.com/photo-1579532537598-459ecdaf39cc?q=80&w=400"},
-                ]
-            }
-        ]
+        "categories": dynamic_categories
     }
+
+@router.get("/technical/golden-cross")
+def get_golden_cross_data():
+    """Returns stocks with a Golden Cross technical signal."""
+    from app.services.technical_signals import get_golden_cross_signals
+    signals = get_golden_cross_signals()
+    return {"signal": "Golden Cross", "count": len(signals), "stocks": signals}
+
+@router.get("/news/{category}")
+def get_market_news(category: str):
+    """Returns dynamic news for a specific category using Google News RSS."""
+    from app.services.news_service import get_news
+    news = get_news(category)
+    return {"category": category, "news": news}
